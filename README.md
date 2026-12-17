@@ -42,3 +42,7 @@ See each folder's README for build steps.
 
 `POST /upload/image` → `POST /prompt` → progress on `/ws` → poll `/history/{id}` →
 download from `/view`. Cancel uses `POST /queue` (delete) and `POST /interrupt`.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
