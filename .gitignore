@@ -1,0 +1,19 @@
+# Android
+android/.gradle/
+android/.kotlin/
+android/local.properties
+android/.idea/
+android/build/
+android/app/build/
+*.iml
+*.apk
+*.aab
+
+# Xcode
+ios/build/
+ios/DerivedData/
+xcuserdata/
+*.xcuserstate
+ios/ComfyUIRemote.xcodeproj/project.xcworkspace/xcuserdata/
+
+.DS_Store
