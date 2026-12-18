@@ -204,7 +204,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         workflowName = name,
                         imageNodeId = wf.defaultImageNode(),
                         promptNodeId = promptNode,
-                        prompt = if (prompt.isBlank() && promptNode != null) wf.textOf(promptNode) else prompt,
                         message = "Imported $name",
                         error = null,
                     )

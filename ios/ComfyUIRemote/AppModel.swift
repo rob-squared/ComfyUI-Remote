@@ -161,7 +161,6 @@ final class AppModel {
             workflowName = name
             imageNodeId = wf.defaultImageNode()
             promptNodeId = wf.defaultPromptNode()
-            if prompt.isEmpty, let p = promptNodeId { prompt = wf.textOf(p) }
             errorText = nil
             message = "Imported \(name)"
         } catch {

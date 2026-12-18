@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monochrome (themed icon) silhouette of the couch + "AI". The full-color icon is the
+     mipmap ic_launcher_foreground PNGs. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF" android:pathData="M39.12,44.62H68.88A4.38,4.38 0 0 1 73.25,49V59A4.38,4.38 0 0 1 68.88,63.38H39.12A4.38,4.38 0 0 1 34.75,59V49A4.38,4.38 0 0 1 39.12,44.62Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M36.88,62.25L53.88,62.25L53.88,66L35.5,66Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M54.12,62.25L71.12,62.25L72.5,66L54.12,66Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M36.62,66.5H52.56A1.38,1.38 0 0 1 53.94,67.88V69.25A1.38,1.38 0 0 1 52.56,70.62H36.62A1.38,1.38 0 0 1 35.25,69.25V67.88A1.38,1.38 0 0 1 36.62,66.5Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M55.44,66.5H71.38A1.38,1.38 0 0 1 72.75,67.88V69.25A1.38,1.38 0 0 1 71.38,70.62H55.44A1.38,1.38 0 0 1 54.06,69.25V67.88A1.38,1.38 0 0 1 55.44,66.5Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M33.88,54.25H34.12A3.75,3.75 0 0 1 37.88,58V69.25A3.75,3.75 0 0 1 34.12,73H33.88A3.75,3.75 0 0 1 30.12,69.25V58A3.75,3.75 0 0 1 33.88,54.25Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M73.88,54.25H74.12A3.75,3.75 0 0 1 77.88,58V69.25A3.75,3.75 0 0 1 74.12,73H73.88A3.75,3.75 0 0 1 70.12,69.25V58A3.75,3.75 0 0 1 73.88,54.25Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M34.62,71H73.38A0.88,0.88 0 0 1 74.25,71.88V72.62A0.88,0.88 0 0 1 73.38,73.5H34.62A0.88,0.88 0 0 1 33.75,72.62V71.88A0.88,0.88 0 0 1 34.62,71Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M32.62,73.25L34.38,73.25L34,77.75L33,77.75Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M73.62,73.25L75.38,73.25L75,77.75L74,77.75Z" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="2.3" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M60,39 L64.5,28.5 L69,39 M61.6,35.3 H67.4 M73.5,28.5 V39" />
+</vector>
