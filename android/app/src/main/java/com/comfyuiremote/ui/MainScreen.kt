@@ -135,6 +135,16 @@ private fun EditContent(s: UiState, vm: MainViewModel, pick: () -> Unit) {
         enabled = s.workflow == null || s.promptNodeId != null,
         minLines = 3,
         modifier = Modifier.fillMaxWidth(),
+        supportingText = {
+            val wf = s.workflow
+            if (wf != null) {
+                val node = s.promptNodeId?.let { id -> wf.nodes.firstOrNull { it.id == id }?.label }
+                Text(
+                    if (node != null) "Goes into $node · change in Settings"
+                    else "Prompt isn't sent — choose a prompt node in Settings"
+                )
+            }
+        },
     )
 
     s.error?.let { ErrorCard(it) }

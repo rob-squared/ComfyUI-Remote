@@ -18,6 +18,8 @@ final class Workflow {
 
     /// String inputs that hold prompt text (CLIPTextEncode, Flux, SDXL, Qwen Image Edit, etc.).
     static let promptKeys = ["text", "prompt", "t5xxl", "clip_l", "text_g", "text_l"]
+    /// Extra string inputs that count as prompt text on String / Primitive / Text nodes.
+    static let stringValueKeys = ["value", "string", "text_multiline", "prompt_text"]
     static let seedKeys = ["seed", "noise_seed"]
 
     private init(graph: [String: Any]) {
@@ -33,10 +35,7 @@ final class Workflow {
         all.sort { Workflow.idLess($0.id, $1.id) }
         nodes = all
         imageNodes = all.filter { Workflow.inputs(in: graph, $0.id)?["image"] is String }
-        textNodes = all.filter { n in
-            guard let inp = Workflow.inputs(in: graph, n.id) else { return false }
-            return Workflow.promptKeys.contains { inp[$0] is String }
-        }
+        textNodes = all.filter { !Workflow.textKeys(in: graph, $0.id).isEmpty }
     }
 
     // MARK: Helpers
@@ -56,6 +55,16 @@ final class Workflow {
 
     private func inputs(_ id: String) -> [String: Any]? { Workflow.inputs(in: graph, id) }
 
+    /// The inputs of a node that hold prompt text. Covers text encoders ("text", "prompt", …)
+    /// and String / Primitive nodes ("value", "string") that feed an encoder through a link.
+    private static func textKeys(in g: [String: Any], _ id: String) -> [String] {
+        guard let inp = inputs(in: g, id) else { return [] }
+        let cls = ((g[id] as? [String: Any])?["class_type"] as? String ?? "").lowercased()
+        let isStringNode = ["string", "text", "prompt", "primitive"].contains { cls.contains($0) }
+        let keys = isStringNode ? promptKeys + stringValueKeys : promptKeys
+        return keys.filter { inp[$0] is String }
+    }
+
     /// A link in API format is [sourceNodeId, outputIndex].
     private static func linkSource(_ value: Any?) -> String? {
         guard let arr = value as? [Any], arr.count == 2, arr[1] is NSNumber else { return nil }
@@ -72,16 +81,16 @@ final class Workflow {
     func title(_ id: String) -> String? { nodes.first { $0.id == id }?.title }
 
     func textOf(_ id: String) -> String {
-        guard let inp = inputs(id) else { return "" }
-        for k in Workflow.promptKeys { if let s = inp[k] as? String { return s } }
-        return ""
+        guard let key = Workflow.textKeys(in: graph, id).first else { return "" }
+        return inputs(id)?[key] as? String ?? ""
     }
 
     func defaultImageNode() -> String? {
         (imageNodes.first { $0.classType == "LoadImage" } ?? imageNodes.first)?.id
     }
 
-    /// Follows a sampler's "positive" input back to the text node that feeds it.
+    /// Follows a sampler's "positive" input back to the text node that feeds it, passing through
+    /// encoders whose text comes from a separate String/Primitive node.
     func defaultPromptNode() -> String? {
         let textIds = Set(textNodes.map(\.id))
         for n in nodes {
@@ -90,7 +99,13 @@ final class Workflow {
                 return found
             }
         }
-        return (textNodes.first { !$0.title.localizedCaseInsensitiveContains("negative") } ?? textNodes.first)?.id
+        // No sampler link to follow: take the first text node that doesn't feed a "negative" input.
+        let negative = Set(nodes.compactMap { n in
+            Workflow.linkSource(inputs(n.id)?["negative"]).flatMap { traceUp(from: $0, targets: textIds) }
+        })
+        return (textNodes.first { !negative.contains($0.id) && !$0.title.localizedCaseInsensitiveContains("negative") }
+            ?? textNodes.first { !negative.contains($0.id) }
+            ?? textNodes.first)?.id
     }
 
     private func traceUp(from start: String, targets: Set<String>) -> String? {
@@ -129,8 +144,9 @@ final class Workflow {
         }
 
         if let id = promptNodeId {
+            let keys = Workflow.textKeys(in: graph, id)
             let ok = edit(id) { inp in
-                for k in Workflow.promptKeys where inp[k] is String { inp[k] = prompt }
+                for k in keys { inp[k] = prompt }
             }
             guard ok else { throw ComfyError("Prompt node #\(id) isn't in the workflow any more.") }
         }
