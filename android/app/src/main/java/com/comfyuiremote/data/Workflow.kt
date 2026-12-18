@@ -30,30 +30,46 @@ class Workflow private constructor(private val graph: JSONObject) {
         }
         nodes = all.sortedWith(compareBy<NodeInfo>({ it.id.toIntOrNull() ?: Int.MAX_VALUE }, { it.id }))
         imageNodes = nodes.filter { inputs(it.id)?.opt("image") is String }
-        textNodes = nodes.filter { n ->
-            val inp = inputs(n.id)
-            inp != null && PROMPT_KEYS.any { inp.opt(it) is String }
-        }
+        textNodes = nodes.filter { textKeys(it.id).isNotEmpty() }
     }
 
     private fun inputs(id: String): JSONObject? = graph.optJSONObject(id)?.optJSONObject("inputs")
 
+    /**
+     * The inputs of a node that hold prompt text. Covers text encoders ("text", "prompt", …)
+     * and String / Primitive nodes ("value", "string") that feed an encoder through a link.
+     */
+    private fun textKeys(id: String): List<String> {
+        val inp = inputs(id) ?: return emptyList()
+        val cls = graph.optJSONObject(id)?.optString("class_type").orEmpty()
+        val keys = if (STRING_NODE.containsMatchIn(cls)) PROMPT_KEYS + STRING_VALUE_KEYS else PROMPT_KEYS
+        return keys.filter { inp.opt(it) is String }
+    }
+
     fun title(id: String): String? = nodes.firstOrNull { it.id == id }?.title
 
     fun textOf(id: String): String =
-        inputs(id)?.let { inp -> PROMPT_KEYS.firstNotNullOfOrNull { inp.opt(it) as? String } }.orEmpty()
+        textKeys(id).firstOrNull()?.let { inputs(id)?.optString(it) }.orEmpty()
 
     fun defaultImageNode(): String? =
         (imageNodes.firstOrNull { it.classType == "LoadImage" } ?: imageNodes.firstOrNull())?.id
 
-    /** Follows a sampler's "positive" input back to the text node that feeds it. */
+    /**
+     * Follows a sampler's "positive" input back to the text node that feeds it, passing through
+     * encoders whose text comes from a separate String/Primitive node.
+     */
     fun defaultPromptNode(): String? {
         val textIds = textNodes.map { it.id }.toSet()
         for (n in nodes) {
             val link = inputs(n.id)?.optJSONArray("positive") ?: continue
             traceUp(link.optString(0), textIds)?.let { return it }
         }
-        return (textNodes.firstOrNull { !it.title.contains("negative", ignoreCase = true) }
+        // No sampler link to follow: take the first text node that doesn't feed a "negative" input.
+        val negative = nodes.mapNotNull { n ->
+            inputs(n.id)?.optJSONArray("negative")?.let { traceUp(it.optString(0), textIds) }
+        }.toSet()
+        return (textNodes.firstOrNull { it.id !in negative && !it.title.contains("negative", ignoreCase = true) }
+            ?: textNodes.firstOrNull { it.id !in negative }
             ?: textNodes.firstOrNull())?.id
     }
 
@@ -91,7 +107,7 @@ class Workflow private constructor(private val graph: JSONObject) {
         if (promptNodeId != null) {
             val inp = g.optJSONObject(promptNodeId)?.optJSONObject("inputs")
                 ?: throw ComfyException("Prompt node #$promptNodeId isn't in the workflow any more.")
-            for (k in PROMPT_KEYS) if (inp.opt(k) is String) inp.put(k, prompt)
+            for (k in textKeys(promptNodeId)) inp.put(k, prompt)
         }
 
         if (randomizeSeeds) {
@@ -106,6 +122,9 @@ class Workflow private constructor(private val graph: JSONObject) {
     companion object {
         /** String inputs that hold prompt text (CLIPTextEncode, Flux, SDXL, Qwen Image Edit, etc.). */
         private val PROMPT_KEYS = listOf("text", "prompt", "t5xxl", "clip_l", "text_g", "text_l")
+        /** Extra string inputs that count as prompt text on String / Primitive / Text nodes. */
+        private val STRING_VALUE_KEYS = listOf("value", "string", "text_multiline", "prompt_text")
+        private val STRING_NODE = Regex("string|text|prompt|primitive", RegexOption.IGNORE_CASE)
         private val SEED_KEYS = listOf("seed", "noise_seed")
         private const val MAX_SEED = 1L shl 50
 

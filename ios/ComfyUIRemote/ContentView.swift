@@ -70,6 +70,21 @@ struct ContentView: View {
             .background(RoundedRectangle(cornerRadius: 12).fill(Color(.secondarySystemBackground)))
             .disabled(model.workflow != nil && model.promptNodeId == nil)
 
+        if let wf = model.workflow {
+            let node = model.promptNodeId.flatMap { id in wf.nodes.first { $0.id == id }?.label }
+            Button {
+                model.showSettings = true
+            } label: {
+                Text(node.map { "Goes into \($0) · change in Settings" }
+                     ?? "Prompt isn't sent — choose a prompt node in Settings")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
+            }
+            .buttonStyle(.plain)
+            .padding(.top, -8)
+        }
+
         if let error = model.errorText {
             errorCard(error)
         }
