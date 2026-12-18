@@ -55,10 +55,19 @@ final class Workflow {
 
     private func inputs(_ id: String) -> [String: Any]? { Workflow.inputs(in: graph, id) }
 
-    /// The inputs of a node that hold prompt text. Covers text encoders ("text", "prompt", …)
-    /// and String / Primitive nodes ("value", "string") that feed an encoder through a link.
+    /// For an If/Else switch node, the input it currently passes through ("on_true" / "on_false").
+    private static func activeSwitchKey(_ inp: [String: Any]) -> String? {
+        guard let n = inp["switch"] as? NSNumber, CFGetTypeID(n) == CFBooleanGetTypeID(),
+              inp["on_true"] != nil || inp["on_false"] != nil else { return nil }
+        return n.boolValue ? "on_true" : "on_false"
+    }
+
+    /// The inputs of a node that hold prompt text. Covers text encoders ("text", "prompt", …),
+    /// String / Primitive nodes ("value", "string") that feed an encoder through a link, and the
+    /// active branch of an If/Else switch when that branch is typed-in text.
     private static func textKeys(in g: [String: Any], _ id: String) -> [String] {
         guard let inp = inputs(in: g, id) else { return [] }
+        if let key = activeSwitchKey(inp) { return inp[key] is String ? [key] : [] }
         let cls = ((g[id] as? [String: Any])?["class_type"] as? String ?? "").lowercased()
         let isStringNode = ["string", "text", "prompt", "primitive"].contains { cls.contains($0) }
         let keys = isStringNode ? promptKeys + stringValueKeys : promptKeys
@@ -116,7 +125,9 @@ final class Workflow {
             if !seen.insert(id).inserted { continue }
             if targets.contains(id) { return id }
             guard let inp = inputs(id) else { continue }
-            for key in inp.keys.sorted() {
+            // A switch only passes one branch through, so don't wander into the other one.
+            let keys = Workflow.activeSwitchKey(inp).map { [$0] } ?? inp.keys.sorted()
+            for key in keys {
                 if let src = Workflow.linkSource(inp[key]) { queue.append(src) }
             }
         }
@@ -149,6 +160,19 @@ final class Workflow {
                 for k in keys { inp[k] = prompt }
             }
             guard ok else { throw ComfyError("Prompt node #\(id) isn't in the workflow any more.") }
+
+            // Workflows often hold the same prompt in more than one place (e.g. a switch's
+            // typed-in text and a prompt enhancer's input). Update every copy so it doesn't
+            // matter which branch is switched on.
+            let original = textOf(id)
+            if !original.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                let mirrorKeys = Workflow.promptKeys + Workflow.stringValueKeys + ["on_true", "on_false"]
+                for n in textNodes where n.id != id {
+                    _ = edit(n.id) { inp in
+                        for k in mirrorKeys where (inp[k] as? String) == original { inp[k] = prompt }
+                    }
+                }
+            }
         }
 
         if randomizeSeeds {

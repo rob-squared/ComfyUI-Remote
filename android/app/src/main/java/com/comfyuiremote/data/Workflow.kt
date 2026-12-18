@@ -35,12 +35,21 @@ class Workflow private constructor(private val graph: JSONObject) {
 
     private fun inputs(id: String): JSONObject? = graph.optJSONObject(id)?.optJSONObject("inputs")
 
+    /** For an If/Else switch node, the input it currently passes through ("on_true" / "on_false"). */
+    private fun activeSwitchKey(inp: JSONObject): String? {
+        val s = inp.opt("switch") as? Boolean ?: return null
+        if (!inp.has("on_true") && !inp.has("on_false")) return null
+        return if (s) "on_true" else "on_false"
+    }
+
     /**
-     * The inputs of a node that hold prompt text. Covers text encoders ("text", "prompt", …)
-     * and String / Primitive nodes ("value", "string") that feed an encoder through a link.
+     * The inputs of a node that hold prompt text. Covers text encoders ("text", "prompt", …),
+     * String / Primitive nodes ("value", "string") that feed an encoder through a link, and the
+     * active branch of an If/Else switch when that branch is typed-in text.
      */
     private fun textKeys(id: String): List<String> {
         val inp = inputs(id) ?: return emptyList()
+        activeSwitchKey(inp)?.let { key -> return if (inp.opt(key) is String) listOf(key) else emptyList() }
         val cls = graph.optJSONObject(id)?.optString("class_type").orEmpty()
         val keys = if (STRING_NODE.containsMatchIn(cls)) PROMPT_KEYS + STRING_VALUE_KEYS else PROMPT_KEYS
         return keys.filter { inp.opt(it) is String }
@@ -81,7 +90,9 @@ class Workflow private constructor(private val graph: JSONObject) {
             if (!seen.add(id)) continue
             if (id in targets) return id
             val inp = inputs(id) ?: continue
-            for (k in inp.keys()) {
+            // A switch only passes one branch through, so don't wander into the other one.
+            val keys = activeSwitchKey(inp)?.let { listOf(it) } ?: inp.keys().asSequence().toList()
+            for (k in keys) {
                 val v = inp.optJSONArray(k) ?: continue
                 if (v.length() == 2 && v.opt(1) is Number) queue.add(v.optString(0))
             }
@@ -108,6 +119,20 @@ class Workflow private constructor(private val graph: JSONObject) {
             val inp = g.optJSONObject(promptNodeId)?.optJSONObject("inputs")
                 ?: throw ComfyException("Prompt node #$promptNodeId isn't in the workflow any more.")
             for (k in textKeys(promptNodeId)) inp.put(k, prompt)
+
+            // Workflows often hold the same prompt in more than one place (e.g. a switch's
+            // typed-in text and a prompt enhancer's input). Update every copy so it doesn't
+            // matter which branch is switched on.
+            val original = textOf(promptNodeId)
+            if (original.isNotBlank()) {
+                for (n in textNodes) {
+                    if (n.id == promptNodeId) continue
+                    val other = g.optJSONObject(n.id)?.optJSONObject("inputs") ?: continue
+                    for (k in PROMPT_KEYS + STRING_VALUE_KEYS + listOf("on_true", "on_false")) {
+                        if (other.opt(k) == original) other.put(k, prompt)
+                    }
+                }
+            }
         }
 
         if (randomizeSeeds) {
